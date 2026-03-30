@@ -1,19 +1,28 @@
 <template>
   <div class="template-list-page">
     <div class="page-header">
-      <h1>流程管理</h1>
+      <div class="header-title">
+        <h1><folder-outlined /> 流程管理</h1>
+        <p class="subtitle">管理和配置运维问题定位流程</p>
+      </div>
       <div class="header-actions">
-        <a-button type="primary" @click="handleCreate">新建流程</a-button>
-        <a-button @click="importModalVisible = true">导入</a-button>
+        <a-button type="primary" @click="handleCreate">
+          <template #icon><plus-outlined /></template>
+          新建流程
+        </a-button>
+        <a-button @click="importModalVisible = true">
+          <template #icon><upload-outlined /></template>
+          导入
+        </a-button>
       </div>
     </div>
 
     <div class="search-bar">
       <a-select
         v-model:value="searchParams.category"
-        placeholder="分类"
+        placeholder="全部分类"
         allow-clear
-        style="width: 200px"
+        style="width: 160px"
         @change="loadTemplates"
       >
         <a-select-option value="订单问题">订单问题</a-select-option>
@@ -21,14 +30,30 @@
         <a-select-option value="网络问题">网络问题</a-select-option>
         <a-select-option value="数据库问题">数据库问题</a-select-option>
       </a-select>
-      <a-input
+      <a-input-search
         v-model:value="searchParams.keyword"
         placeholder="搜索流程名称或问题现象"
         allow-clear
-        style="width: 300px"
+        style="width: 320px"
+        @search="loadTemplates"
         @pressEnter="loadTemplates"
       />
-      <a-button type="primary" @click="loadTemplates">搜索</a-button>
+      <a-button @click="loadTemplates" :loading="loading">
+        <template #icon><reload-outlined /></template>
+        刷新
+      </a-button>
+    </div>
+
+    <!-- Stats Summary -->
+    <div class="stats-bar" v-if="!loading">
+      <span class="stat">
+        <database-outlined />
+        共 <strong>{{ pagination.total }}</strong> 个流程
+      </span>
+      <span class="stat" v-if="searchParams.category || searchParams.keyword">
+        <filter-outlined />
+        筛选结果: <strong>{{ templates.length }}</strong> 个
+      </span>
     </div>
 
     <a-table
@@ -38,22 +63,62 @@
       :pagination="pagination"
       row-key="id"
       @change="handleTableChange"
+      :locale="{ emptyText: '暂无流程数据，点击「新建流程」开始创建' }"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'status'">
+        <template v-if="column.dataIndex === 'name'">
+          <div class="template-name">
+            <span class="name-text">{{ record.name }}</span>
+            <span class="name-id">#{{ record.id }}</span>
+          </div>
+        </template>
+        <template v-else-if="column.dataIndex === 'category'">
+          <a-tag v-if="record.category" color="blue">{{ record.category }}</a-tag>
+          <span v-else class="text-muted">未分类</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'description'">
+          <span class="desc-text">{{ record.description || '-' }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'problemSymptom'">
+          <span class="symptom-text">{{ record.problemSymptom || '-' }}</span>
+        </template>
+        <template v-else-if="column.dataIndex === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'default'">
             {{ record.status === 1 ? '启用' : '禁用' }}
           </a-tag>
         </template>
+        <template v-else-if="column.dataIndex === 'updateTime'">
+          <span class="time-text">{{ formatTime(record.updateTime) }}</span>
+        </template>
         <template v-else-if="column.dataIndex === 'action'">
           <a-space>
-            <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-            <a-button type="link" size="small" @click="handleDuplicate(record)">复制</a-button>
-            <a-button type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
+            <a-tooltip title="编辑流程">
+              <a-button type="link" size="small" @click="handleEdit(record)">
+                <template #icon><edit-outlined /></template>
+                编辑
+              </a-button>
+            </a-tooltip>
+            <a-tooltip title="复制流程">
+              <a-button type="link" size="small" @click="handleDuplicate(record)">
+                <template #icon><copy-outlined /></template>
+                复制
+              </a-button>
+            </a-tooltip>
+            <a-popconfirm
+              title="确定要删除这个流程吗？"
+              ok-text="删除"
+              cancel-text="取消"
+              @confirm="handleDelete(record)"
+              placement="left"
+            >
+              <a-tooltip title="删除流程">
+                <a-button type="link" size="small" danger>
+                  <template #icon><delete-outlined /></template>
+                  删除
+                </a-button>
+              </a-tooltip>
+            </a-popconfirm>
           </a-space>
-        </template>
-        <template v-else>
-          {{ record[column.dataIndex] }}
         </template>
       </template>
     </a-table>
@@ -62,6 +127,8 @@
       v-model:open="importModalVisible"
       title="导入流程"
       @ok="handleImport"
+      ok-text="导入"
+      cancel-text="取消"
     >
       <a-upload-dragger
         :before-upload="handleFileSelect"
@@ -74,6 +141,10 @@
         <p class="ant-upload-text">点击或拖拽文件到此区域上传</p>
         <p class="ant-upload-hint">支持 .json 格式的流程文件</p>
       </a-upload-dragger>
+      <div v-if="importFile" class="import-file-info">
+        <a-tag color="blue">{{ importFile.name }}</a-tag>
+        <span class="file-size">{{ formatFileSize(importFile.size) }}</span>
+      </div>
     </a-modal>
   </div>
 </template>
@@ -81,8 +152,19 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { message, Modal } from 'ant-design-vue'
-import { InboxOutlined } from '@ant-design/icons-vue'
+import { message } from 'ant-design-vue'
+import {
+  FolderOutlined,
+  PlusOutlined,
+  UploadOutlined,
+  ReloadOutlined,
+  FilterOutlined,
+  DatabaseOutlined,
+  EditOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  InboxOutlined
+} from '@ant-design/icons-vue'
 import type { FlowTemplate } from '@/types/template'
 import { getTemplates, deleteTemplate, importTemplate } from '@/api/template'
 
@@ -94,13 +176,13 @@ const searchParams = reactive({
 })
 
 const columns = [
-  { title: '流程名称', dataIndex: 'name', key: 'name' },
+  { title: '流程名称', dataIndex: 'name', key: 'name', width: 200 },
   { title: '分类', dataIndex: 'category', key: 'category', width: 120 },
-  { title: '描述', dataIndex: 'description', key: 'description' },
-  { title: '问题现象', dataIndex: 'problemSymptom', key: 'problemSymptom' },
+  { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true },
+  { title: '问题现象', dataIndex: 'problemSymptom', key: 'problemSymptom', ellipsis: true, width: 200 },
   { title: '状态', dataIndex: 'status', key: 'status', width: 80 },
-  { title: '更新时间', dataIndex: 'updateTime', key: 'updateTime', width: 180 },
-  { title: '操作', dataIndex: 'action', key: 'action', width: 200 }
+  { title: '更新时间', dataIndex: 'updateTime', key: 'updateTime', width: 160 },
+  { title: '操作', dataIndex: 'action', key: 'action', width: 220, fixed: 'right' as const }
 ]
 
 const pagination = reactive({
@@ -108,13 +190,32 @@ const pagination = reactive({
   pageSize: 10,
   total: 0,
   showSizeChanger: true,
-  pageSizeOptions: ['10', '20', '50']
+  pageSizeOptions: ['10', '20', '50'],
+  showTotal: (total: number) => `共 ${total} 条`
 })
 
 const templates = ref<FlowTemplate[]>([])
 const loading = ref(false)
 const importModalVisible = ref(false)
 const importFile = ref<File | null>(null)
+
+const formatTime = (time: string) => {
+  if (!time) return '-'
+  const date = new Date(time)
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const formatFileSize = (bytes: number) => {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
 
 const handleTableChange = (pag: any) => {
   pagination.current = pag.current
@@ -126,21 +227,29 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates()
-    // Handle both array response and paginated response
     let data = Array.isArray(response.data) ? response.data : (response.data?.records || [])
+
+    // Apply category filter
     if (searchParams.category) {
       data = data.filter((t: FlowTemplate) => t.category === searchParams.category)
     }
+
+    // Apply keyword filter
     if (searchParams.keyword) {
       const keyword = searchParams.keyword.toLowerCase()
       data = data.filter((t: FlowTemplate) =>
         t.name.toLowerCase().includes(keyword) ||
-        (t.problemSymptom && t.problemSymptom.toLowerCase().includes(keyword))
+        (t.problemSymptom && t.problemSymptom.toLowerCase().includes(keyword)) ||
+        (t.description && t.description.toLowerCase().includes(keyword))
       )
     }
+
     templates.value = data
-    pagination.total = data.length
+    pagination.total = Array.isArray(response.data)
+      ? data.length
+      : (response.data?.total || data.length)
   } catch (error) {
+    console.error('加载流程列表失败:', error)
     message.error('加载流程列表失败')
   } finally {
     loading.value = false
@@ -152,39 +261,22 @@ const handleCreate = () => {
 }
 
 const handleEdit = (template: FlowTemplate) => {
-  router.push(`/templates/edit/${template.id}`)
+  router.push(`/editor/${template.id}`)
 }
 
 const handleDuplicate = async (template: FlowTemplate) => {
-  try {
-    const newTemplate = {
-      ...template,
-      name: `${template.name} (副本)`,
-      id: undefined
-    }
-    message.success('复制成功，请手动保存')
-    router.push({ path: '/templates/create', query: { duplicate: template.id } })
-  } catch (error) {
-    message.error('复制失败')
-  }
+  router.push({ path: '/templates/create', query: { duplicate: template.id } })
+  message.info('正在加载模板数据...')
 }
 
-const handleDelete = (template: FlowTemplate) => {
-  Modal.confirm({
-    title: '确认删除',
-    content: `确定要删除流程"${template.name}"吗？`,
-    okText: '删除',
-    cancelText: '取消',
-    onOk: async () => {
-      try {
-        await deleteTemplate(template.id)
-        message.success('删除成功')
-        loadTemplates()
-      } catch (error) {
-        message.error('删除失败')
-      }
-    }
-  })
+const handleDelete = async (template: FlowTemplate) => {
+  try {
+    await deleteTemplate(template.id)
+    message.success('删除成功')
+    loadTemplates()
+  } catch (error) {
+    message.error('删除失败')
+  }
 }
 
 const handleFileSelect = (file: File) => {
@@ -219,27 +311,125 @@ onMounted(() => {
 <style scoped>
 .template-list-page {
   padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 24px;
 }
 
-.page-header h1 {
+.header-title h1 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.subtitle {
   margin: 0;
+  color: #666;
+  font-size: 14px;
 }
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  gap: 12px;
 }
 
 .search-bar {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 16px;
+  align-items: center;
+}
+
+.stats-bar {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 8px 0;
+}
+
+.stat {
+  font-size: 13px;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stat strong {
+  color: #1890ff;
+}
+
+.template-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name-text {
+  font-weight: 500;
+}
+
+.name-id {
+  font-size: 11px;
+  color: #999;
+}
+
+.text-muted {
+  color: #bfbfbf;
+}
+
+.desc-text, .symptom-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time-text {
+  font-size: 12px;
+  color: #666;
+}
+
+.import-file-info {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-size {
+  font-size: 12px;
+  color: #999;
+}
+
+:deep(.ant-table) {
+  background: #fff;
+  border-radius: 8px;
+}
+
+:deep(.ant-table-thead > tr > th) {
+  background: #fafafa;
+  font-weight: 600;
+}
+
+:deep(.ant-table-tbody > tr:hover > td) {
+  background: #f5f5f5;
+}
+
+:deep(.ant-empty) {
+  padding: 48px 0;
+}
+
+:deep(.ant-btn-link) {
+  padding: 0 8px;
 }
 </style>
