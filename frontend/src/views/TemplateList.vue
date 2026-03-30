@@ -227,7 +227,9 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates()
-    let data = Array.isArray(response.data) ? response.data : (response.data?.records || [])
+    // API 返回结构: { code: 200, data: { records: [...], total: n } }
+    const result = response.data
+    let data = Array.isArray(result?.data) ? result.data : (result?.data?.records || [])
 
     // Apply category filter
     if (searchParams.category) {
@@ -245,9 +247,7 @@ const loadTemplates = async () => {
     }
 
     templates.value = data
-    pagination.total = Array.isArray(response.data)
-      ? data.length
-      : (response.data?.total || data.length)
+    pagination.total = Array.isArray(result?.data) ? data.length : (result?.data?.total || data.length)
   } catch (error) {
     console.error('加载流程列表失败:', error)
     message.error('加载流程列表失败')
