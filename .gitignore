@@ -14,6 +14,8 @@ backend/target/
 # Logs
 *.log
 logs/
+backend.log
+frontend.log
 
 # OS
 .DS_Store
