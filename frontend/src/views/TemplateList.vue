@@ -230,27 +230,7 @@ const rowSelection = {
   }
 }
 
-const clearSelection = () => {
-  selectedRowKeys.value = []
-}
-
-const handleBatchDelete = async () => {
-  if (selectedRowKeys.value.length === 0) {
-    message.warning('请至少选择一个流程')
-    return
-  }
-  batchDeleting.value = true
-  try {
-    await batchDeleteTemplates(selectedRowKeys.value)
-    message.success(`成功删除 ${selectedRowKeys.value.length} 个流程`)
-    selectedRowKeys.value = []
-    loadTemplates()
-  } catch (error) {
-    message.error('批量删除失败')
-  } finally {
-    batchDeleting.value = false
-  }
-}const formatTime = (time: string) => {
+const formatTime = (time: string) => {
   if (!time) return '-'
   const date = new Date(time)
   return date.toLocaleString('zh-CN', {
@@ -268,6 +248,10 @@ const formatFileSize = (bytes: number) => {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
+const clearSelection = () => {
+  selectedRowKeys.value = []
+}
+
 const handleTableChange = (pag: any) => {
   pagination.current = pag.current
   pagination.pageSize = pag.pageSize
@@ -278,16 +262,13 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates()
-    // API 返回结构: { code: 200, data: { records: [...], total: n } }
     const result = response.data
     let data = Array.isArray(result?.data) ? result.data : (result?.data?.records || [])
 
-    // Apply category filter
     if (searchParams.category) {
       data = data.filter((t: FlowTemplate) => t.category === searchParams.category)
     }
 
-    // Apply keyword filter
     if (searchParams.keyword) {
       const keyword = searchParams.keyword.toLowerCase()
       data = data.filter((t: FlowTemplate) =>
@@ -315,7 +296,7 @@ const handleEdit = (template: FlowTemplate) => {
   router.push(`/editor/${template.id}`)
 }
 
-const handleDuplicate = async (template: FlowTemplate) => {
+const handleDuplicate = (template: FlowTemplate) => {
   router.push({ path: '/templates/create', query: { duplicate: template.id } })
   message.info('正在加载模板数据...')
 }
@@ -330,6 +311,24 @@ const handleDelete = async (template: FlowTemplate) => {
   }
 }
 
+const handleBatchDelete = async () => {
+  if (selectedRowKeys.value.length === 0) {
+    message.warning('请至少选择一个流程')
+    return
+  }
+  batchDeleting.value = true
+  try {
+    await batchDeleteTemplates(selectedRowKeys.value)
+    message.success(`成功删除 ${selectedRowKeys.value.length} 个流程`)
+    selectedRowKeys.value = []
+    loadTemplates()
+  } catch (error) {
+    message.error('批量删除失败')
+  } finally {
+    batchDeleting.value = false
+  }
+}
+
 const handleFileSelect = (file: File) => {
   importFile.value = file
   return false
@@ -340,7 +339,6 @@ const handleImport = async () => {
     message.warning('请选择文件')
     return
   }
-
   try {
     const text = await importFile.value.text()
     const data = JSON.parse(text)
@@ -365,14 +363,12 @@ onMounted(() => {
   max-width: 1400px;
   margin: 0 auto;
 }
-
 .page-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 24px;
 }
-
 .header-title h1 {
   margin: 0 0 8px 0;
   font-size: 24px;
@@ -380,32 +376,41 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
 }
-
 .subtitle {
   margin: 0;
   color: #666;
   font-size: 14px;
 }
-
 .header-actions {
   display: flex;
   gap: 12px;
 }
-
 .search-bar {
   display: flex;
   gap: 12px;
   margin-bottom: 16px;
   align-items: center;
 }
-
+.batch-actions-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+  padding: 12px;
+  background: #e6f7ff;
+  border-radius: 4px;
+}
+.selected-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .stats-bar {
   display: flex;
   gap: 24px;
   margin-bottom: 16px;
   padding: 8px 0;
 }
-
 .stat {
   font-size: 13px;
   color: #666;
@@ -413,30 +418,24 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
 }
-
 .stat strong {
   color: #1890ff;
 }
-
 .template-name {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-
 .name-text {
   font-weight: 500;
 }
-
 .name-id {
   font-size: 11px;
   color: #999;
 }
-
 .text-muted {
   color: #bfbfbf;
 }
-
 .desc-text, .symptom-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -444,42 +443,34 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .time-text {
   font-size: 12px;
   color: #666;
 }
-
 .import-file-info {
   margin-top: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
 .file-size {
   font-size: 12px;
   color: #999;
 }
-
 :deep(.ant-table) {
   background: #fff;
   border-radius: 8px;
 }
-
 :deep(.ant-table-thead > tr > th) {
   background: #fafafa;
   font-weight: 600;
 }
-
 :deep(.ant-table-tbody > tr:hover > td) {
   background: #f5f5f5;
 }
-
 :deep(.ant-empty) {
   padding: 48px 0;
 }
-
 :deep(.ant-btn-link) {
   padding: 0 8px;
 }
