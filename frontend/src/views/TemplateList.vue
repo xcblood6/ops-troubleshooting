@@ -184,7 +184,8 @@ import {
   EditOutlined,
   CopyOutlined,
   DeleteOutlined,
-  InboxOutlined
+  InboxOutlined,
+  CheckCircleOutlined
 } from '@ant-design/icons-vue'
 import type { FlowTemplate } from '@/types/template'
 import { getTemplates, deleteTemplate, importTemplate, batchDeleteTemplates } from '@/api/template'
