@@ -44,6 +44,26 @@
       </a-button>
     </div>
 
+    <!-- Batch Actions Bar -->
+    <div class="batch-actions-bar" v-if="selectedRowKeys.length > 0">
+      <span class="selected-info">
+        <check-circle-outlined style="color: #52c41a" />
+        已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
+      </span>
+      <a-popconfirm
+        title="确定要删除选中的流程吗？"
+        ok-text="删除"
+        cancel-text="取消"
+        @confirm="handleBatchDelete"
+      >
+        <a-button type="primary" danger :loading="batchDeleting">
+          <template #icon><delete-outlined /></template>
+          批量删除
+        </a-button>
+      </a-popconfirm>
+      <a-button @click="clearSelection">取消选择</a-button>
+    </div>
+
     <!-- Stats Summary -->
     <div class="stats-bar" v-if="!loading">
       <span class="stat">
@@ -61,6 +81,7 @@
       :columns="columns"
       :loading="loading"
       :pagination="pagination"
+      :row-selection="rowSelection"
       row-key="id"
       @change="handleTableChange"
       :locale="{ emptyText: '暂无流程数据，点击「新建流程」开始创建' }"
@@ -150,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -166,7 +187,7 @@ import {
   InboxOutlined
 } from '@ant-design/icons-vue'
 import type { FlowTemplate } from '@/types/template'
-import { getTemplates, deleteTemplate, importTemplate } from '@/api/template'
+import { getTemplates, deleteTemplate, importTemplate, batchDeleteTemplates } from '@/api/template'
 
 const router = useRouter()
 

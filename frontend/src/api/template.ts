@@ -33,6 +33,14 @@ export const templateApi = {
     return api.delete(`/templates/${id}`)
   },
 
+  batchDeleteTemplates(ids: number[]): Promise<ApiResponse<void>> {
+    return api.delete('/templates/batch', { data: { ids } })
+  },
+
+  checkNameExists(name: string, excludeId?: number): Promise<ApiResponse<boolean>> {
+    return api.get('/templates/check-name', { params: { name, excludeId } })
+  },
+
   searchTemplates(keyword: string): Promise<ApiResponse<FlowTemplate[]>> {
     return api.get('/templates/search', { params: { keyword } })
   },
@@ -60,6 +68,8 @@ export const getTemplate = templateApi.getTemplate
 export const createTemplate = templateApi.createTemplate
 export const updateTemplate = templateApi.updateTemplate
 export const deleteTemplate = templateApi.deleteTemplate
+export const batchDeleteTemplates = templateApi.batchDeleteTemplates
+export const checkNameExists = templateApi.checkNameExists
 export const exportTemplate = templateApi.exportTemplate
 export const importTemplate = templateApi.importTemplate
 export const duplicateTemplate = templateApi.duplicateTemplate

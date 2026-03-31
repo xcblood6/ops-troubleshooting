@@ -51,34 +51,16 @@ public class TemplateController {
                 : ApiResponse.error(404, "Template not found");
     }
 
-    @GetMapping("/search")
-    public ApiResponse<List<TemplateDTO>> search(@RequestParam String keyword) {
-        return ApiResponse.success(templateService.searchBySymptom(keyword));
+    @GetMapping("/check-name")
+    public ApiResponse<Boolean> checkName(
+            @RequestParam String name,
+            @RequestParam(required = false) Long excludeId) {
+        return ApiResponse.success(templateService.checkNameExists(name, excludeId));
     }
 
-    @GetMapping("/{id}/export")
-    public ApiResponse<Map<String, Object>> export(@PathVariable Long id) {
-        Map<String, Object> data = templateService.exportTemplate(id);
-        return data != null ? ApiResponse.success(data) : ApiResponse.error(404, "Template not found");
-    }
-
-    @PostMapping("/import")
-    public ApiResponse<TemplateDTO> importTemplate(
-            @RequestBody Map<String, Object> importData,
-            @RequestParam(required = false) String name) {
-        return ApiResponse.success(templateService.importTemplate(importData, name));
-    }
-
-    @PostMapping("/{id}/duplicate")
-    public ApiResponse<TemplateDTO> duplicate(
-            @PathVariable Long id,
-            @RequestParam(required = false) String name) {
-        TemplateDTO dto = templateService.duplicateTemplate(id, name);
-        return dto != null ? ApiResponse.success(dto) : ApiResponse.error(404, "Template not found");
-    }
-
-    @GetMapping("/categories")
-    public ApiResponse<List<String>> getCategories() {
-        return ApiResponse.success(templateService.getCategories());
+    @Delete("/batch")
+    public ApiResponse<Void> batchDelete(@RequestBody List<Long> ids) {
+        templateService.batchDeleteTemplates(ids);
+        return ApiResponse.success();
     }
 }
