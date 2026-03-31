@@ -223,13 +223,6 @@ const importFile = ref<File | null>(null)
 const selectedRowKeys = ref<number[]>([])
 const batchDeleting = ref(false)
 
-const rowSelection = {
-  selectedRowKeys: selectedRowKeys,
-  onChange: (keys: number[]) => {
-    selectedRowKeys.value = keys
-  }
-}
-
 const formatTime = (time: string) => {
   if (!time) return '-'
   const date = new Date(time)
