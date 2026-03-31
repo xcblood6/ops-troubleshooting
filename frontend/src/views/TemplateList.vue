@@ -220,8 +220,37 @@ const templates = ref<FlowTemplate[]>([])
 const loading = ref(false)
 const importModalVisible = ref(false)
 const importFile = ref<File | null>(null)
+const selectedRowKeys = ref<number[]>([])
+const batchDeleting = ref(false)
 
-const formatTime = (time: string) => {
+const rowSelection = {
+  selectedRowKeys: selectedRowKeys,
+  onChange: (keys: number[]) => {
+    selectedRowKeys.value = keys
+  }
+}
+
+const clearSelection = () => {
+  selectedRowKeys.value = []
+}
+
+const handleBatchDelete = async () => {
+  if (selectedRowKeys.value.length === 0) {
+    message.warning('请至少选择一个流程')
+    return
+  }
+  batchDeleting.value = true
+  try {
+    await batchDeleteTemplates(selectedRowKeys.value)
+    message.success(`成功删除 ${selectedRowKeys.value.length} 个流程`)
+    selectedRowKeys.value = []
+    loadTemplates()
+  } catch (error) {
+    message.error('批量删除失败')
+  } finally {
+    batchDeleting.value = false
+  }
+}const formatTime = (time: string) => {
   if (!time) return '-'
   const date = new Date(time)
   return date.toLocaleString('zh-CN', {
